@@ -1,0 +1,210 @@
+/* canvas-board: キャンバス型ボードの描画層。色は DADS のトークン、サイズは DADS のテキストスタイルの値だけを使う。
+   scripts/build.py が <!-- BOARD:STYLES:BEGIN --> 〜 END の間に埋め込む（直接編集しない。ボード固有の追加はテンプレートの <style> に書く） */
+:root {
+  --board-mark: var(--color-semantic-error-1);
+  --board-mark-no: var(--color-neutral-solid-gray-536);
+  --board-side-w: 0px;
+  --board-bar-h: calc(120 / 16 * 1rem);
+}
+html, body { height: 100%; overflow: hidden; }
+body { margin: 0; background: var(--color-neutral-solid-gray-50); color: var(--color-neutral-solid-gray-800); }
+/* 等幅の文字（ID・パス・コード）に和文が混ざっても字形が欠けないように、和文の書体を後ろに足す */
+.vp [class*="dads-u-mono-"], .vp code, .vp pre { font-family: var(--font-family-mono), var(--font-family-sans) !important; }
+
+/* ---------- 上のバー ---------- */
+.bar { position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 / 16 * 1rem) calc(24 / 16 * 1rem);
+  padding: calc(12 / 16 * 1rem) calc(24 / 16 * 1rem); background: var(--color-neutral-white); border-bottom: 1px solid var(--color-neutral-solid-gray-420); }
+.bar h1 { margin: 0; }
+.bar__meta { margin: 0; color: var(--color-neutral-solid-gray-600); }
+.bar__tools { display: flex; align-items: center; gap: calc(8 / 16 * 1rem); flex-wrap: wrap; }
+.bar__zoom { min-width: calc(56 / 16 * 1rem); text-align: center; font-variant-numeric: tabular-nums; }
+.bar__sep { width: 1px; align-self: stretch; background: var(--color-neutral-solid-gray-420); }
+.bar__sep[hidden], .bar__sections:empty { display: none; }
+.bar__sections { display: flex; align-items: center; gap: calc(8 / 16 * 1rem); flex-wrap: wrap; }
+.legend { display: flex; flex-wrap: wrap; gap: calc(4 / 16 * 1rem) calc(16 / 16 * 1rem); margin: 0; padding: 0; list-style: none; }
+.legend li { display: flex; align-items: center; gap: calc(6 / 16 * 1rem); }
+.legend i { display: inline-block; width: calc(16 / 16 * 1rem); height: calc(8 / 16 * 1rem); border-radius: 2px; }
+
+/* ---------- 左のサイドバー（ボードが 2 枚以上のとき） ---------- */
+.side { position: fixed; left: 0; top: var(--board-bar-h); bottom: 0; z-index: 15; width: var(--board-side-w); overflow-y: auto; box-sizing: border-box;
+  padding: calc(16 / 16 * 1rem) calc(12 / 16 * 1rem); background: var(--color-neutral-white); border-right: 1px solid var(--color-neutral-solid-gray-420); }
+.side[hidden] { display: none; }
+.side__title { margin: 0 0 calc(8 / 16 * 1rem) calc(8 / 16 * 1rem); font-weight: 700; color: var(--color-neutral-solid-gray-600); }
+.side__list { margin: 0; padding: 0; list-style: none; display: grid; gap: calc(4 / 16 * 1rem); }
+.side__link { display: grid; gap: calc(2 / 16 * 1rem); padding: calc(8 / 16 * 1rem) calc(12 / 16 * 1rem); border-radius: 8px; border-left: 4px solid transparent;
+  color: var(--color-neutral-solid-gray-800); text-decoration: none; }
+.side__link:hover { background: var(--color-neutral-solid-gray-50); text-decoration: underline; }
+.side__link[aria-current="page"] { background: var(--color-key-50); border-left-color: var(--color-key-900); color: var(--color-key-900); }
+.side__name { font-weight: 700; }
+.side__sub { font-size: calc(16 / 16 * 1rem); color: var(--color-neutral-solid-gray-600); }
+
+/* ---------- キャンバス ---------- */
+/* ボードの上は掴んで動かす場所なので、文字や画像を選択させない。詳細カードの中だけは選べる */
+.vp { position: fixed; top: var(--board-bar-h); right: 0; bottom: 0; left: var(--board-side-w); overflow: hidden; cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none;
+  background-image: radial-gradient(var(--color-neutral-solid-gray-200) 1px, transparent 1px); background-size: 24px 24px; }
+.vp img { -webkit-user-drag: none; }
+.vp.is-drag { cursor: grabbing; }
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.sect { position: absolute; }
+
+/* 節・列の見出し */
+.colhead { position: absolute; box-sizing: border-box; padding-bottom: calc(8 / 16 * 1rem); border-bottom: 4px solid var(--color-neutral-solid-gray-420); }
+.colhead .dads-heading__heading { margin: 0; }
+.colhead p { margin: calc(4 / 16 * 1rem) 0 0; color: var(--color-neutral-solid-gray-600); }
+
+/* ---------- カード ---------- */
+.card { position: absolute; z-index: 2; box-sizing: border-box; background: var(--color-neutral-white); border: 1px solid var(--color-neutral-solid-gray-420); border-left: 8px solid var(--edge);
+  border-radius: 12px; padding: calc(24 / 16 * 1rem) calc(28 / 16 * 1rem); }
+.card > * { margin-top: 0; margin-bottom: 0; }
+.card > * + * { margin-top: calc(12 / 16 * 1rem); }
+.card .dads-heading__heading { margin: 0; }
+.card.is-click { cursor: pointer; }
+.card.is-click:hover { box-shadow: var(--elevation-2); }
+.card.is-sel { box-shadow: 0 0 0 4px var(--edge), var(--elevation-2); }
+.card__tag { display: flex; flex-wrap: wrap; align-items: center; gap: calc(8 / 16 * 1rem); color: var(--color-neutral-solid-gray-800); }
+.card__path { color: var(--color-neutral-solid-gray-600); word-break: break-all; }
+.card__more { color: var(--color-neutral-solid-gray-600); }
+.card__body > * { margin-top: 0; margin-bottom: 0; }
+.card__body > * + * { margin-top: calc(12 / 16 * 1rem); }
+/* キャプチャを載せたカードは中身が多いので余白を広く取る。キャプチャと原本は 1 組として近づけ、組の間を空ける */
+.card.is-shot { padding: calc(40 / 16 * 1rem) calc(48 / 16 * 1rem); }
+.card.is-shot > * + * { margin-top: calc(24 / 16 * 1rem); }
+.card.is-shot > .card__path { margin-top: calc(8 / 16 * 1rem); }
+.card.is-shot .card__body > * + * { margin-top: calc(32 / 16 * 1rem); }
+.card.is-shot .shot + .shot { margin-top: calc(16 / 16 * 1rem); }
+.card.is-shot .shot.is-orig + * { margin-top: calc(48 / 16 * 1rem); }
+
+/* TL;DR：開かなくても全部読めるように、ボードの幅いっぱいに置く */
+.card.is-tldr { --edge: var(--color-neutral-solid-gray-800); }
+.tldr__cols { display: grid; grid-template-columns: repeat(var(--tldr-n, 3), minmax(0, 1fr)); gap: calc(16 / 16 * 1rem) calc(48 / 16 * 1rem); }
+.tldr__cols > div > * { margin-top: 0; margin-bottom: 0; }
+.tldr__cols > div > * + * { margin-top: calc(8 / 16 * 1rem); }
+
+/* 推奨・補足の箱 */
+.rec-box { padding: calc(12 / 16 * 1rem) calc(16 / 16 * 1rem); border-radius: 8px; background: var(--color-key-50); border-left: 4px solid var(--color-key-900); }
+.rec-box p { margin: 0; }
+.rec-box__title { margin-bottom: calc(4 / 16 * 1rem) !important; font-weight: 700; color: var(--color-key-900); }
+.info-box { padding: calc(12 / 16 * 1rem) calc(16 / 16 * 1rem); border-radius: 8px; background: var(--color-neutral-solid-gray-50); border: 1px solid var(--color-neutral-solid-gray-200); }
+.info-box > * { margin: 0; }
+.info-box > * + * { margin-top: calc(4 / 16 * 1rem); }
+.info-box__title { font-weight: 700; }
+.card .dads-description-list, .detail .dads-description-list { margin: 0; }
+
+/* ---------- C4（C1〜C3）の要素：要素 1 つ＝カード 1 枚。種類は見出しの上の札と形で示す ---------- */
+.card.is-c4 { padding: calc(20 / 16 * 1rem) calc(24 / 16 * 1rem); }
+.card.is-c4 > * + * { margin-top: calc(8 / 16 * 1rem); }
+.card.is-person { border-radius: 40px 40px 12px 12px; }
+.card.is-ext { background: var(--color-neutral-solid-gray-100); border-style: dashed; border-left-style: solid; }
+.card.is-store { border-radius: 12px 12px 32px 32px; }
+.kind { display: inline-flex; align-items: center; gap: calc(4 / 16 * 1rem); padding: 0 calc(8 / 16 * 1rem); border-radius: 4px; font-weight: 700; line-height: 1.5;
+  background: var(--color-neutral-solid-gray-100); color: var(--color-neutral-solid-gray-800); }
+.kind.is-person { background: var(--color-key-50); color: var(--color-key-900); }
+.kind.is-container, .kind.is-component { background: var(--color-primitive-blue-50); color: var(--color-primitive-blue-900); }
+.kind.is-store, .kind.is-queue { background: var(--color-primitive-green-50); color: var(--color-primitive-green-900); }
+.kind.is-ext { background: var(--color-neutral-white); color: var(--color-neutral-solid-gray-800); border: 1px solid var(--color-neutral-solid-gray-536); }
+.kind svg { width: 16px; height: 16px; }
+.c4-tech { margin-top: calc(4 / 16 * 1rem) !important; color: var(--color-neutral-solid-gray-600); }
+.boundary { position: absolute; z-index: 0; box-sizing: border-box; border: 3px dashed var(--color-neutral-solid-gray-536); border-radius: 24px; }
+.boundary__label { position: absolute; left: calc(24 / 16 * 1rem); bottom: calc(16 / 16 * 1rem); margin: 0; }
+.boundary__label strong { display: block; }
+.boundary__label span { color: var(--color-neutral-solid-gray-600); }
+.c4-legend ul { margin: 0; padding: 0; list-style: none; display: grid; gap: calc(8 / 16 * 1rem); }
+.c4-legend li { display: flex; align-items: center; gap: calc(12 / 16 * 1rem); }
+.c4-legend svg { flex: none; }
+
+/* ---------- 線 ---------- */
+/* 線はカードの上に重ねる（キャプチャの目印から出るため）。開いた詳細カードはさらに上 */
+.wires { position: absolute; left: 0; top: 0; z-index: 3; overflow: visible; pointer-events: none; max-width: none; }
+/* 目印からの線 */
+.wire { fill: none; stroke: currentColor; stroke-width: 2.5; opacity: .7; }
+.wire.is-no { stroke-dasharray: 8 6; }
+.port { fill: currentColor; }
+.wire-label { fill: currentColor; font-size: calc(16 / 16 * 1rem); font-weight: 700; paint-order: stroke; stroke: var(--color-neutral-white); stroke-width: 4px; stroke-linejoin: round; }
+.link.is-hl .wire { opacity: 1; stroke-width: 4; }
+/* カード同士の関係（C4 の関係など） */
+.rel { color: var(--c); transition: opacity .15s; }
+.rel path.ln { fill: none; stroke: currentColor; stroke-width: 2.5; }
+.rel.is-async path.ln { stroke-dasharray: 10 6; }
+.rel path.hd { fill: currentColor; }
+.rel text { fill: var(--color-neutral-solid-gray-800); font-size: calc(16 / 16 * 1rem); paint-order: stroke; stroke: var(--color-neutral-solid-gray-50); stroke-width: 6px; stroke-linejoin: round; }
+.rel text .t1 { font-weight: 700; fill: currentColor; }
+.rel.is-hl path.ln { stroke-width: 4; }
+.wires.is-dim .rel, .wires.is-dim .link { opacity: .15; }
+.wires.is-dim .rel.is-hl, .wires.is-dim .link.is-hl { opacity: 1; }
+
+/* ---------- キャプチャと目印 ---------- */
+.shot { margin: 0; }
+.shot__frame { position: relative; line-height: 0; border: 1px solid var(--color-neutral-solid-gray-420); border-radius: 8px; overflow: hidden; }
+.shot__frame img { display: block; width: 100%; height: auto; }
+.shot__missing { display: block; padding: calc(24 / 16 * 1rem); line-height: 1.5; color: var(--color-semantic-error-1); background: var(--color-neutral-white); }
+.shot figcaption { margin-top: calc(8 / 16 * 1rem); color: var(--color-neutral-solid-gray-600); }
+.mk { position: absolute; box-sizing: border-box; border: 4px solid var(--board-mark); border-radius: 6px; }
+.mk span { position: absolute; left: -4px; top: -4px; transform: translate(-40%, -40%); box-sizing: border-box; min-width: calc(32 / 16 * 1rem); height: calc(32 / 16 * 1rem); padding: 0 calc(8 / 16 * 1rem);
+  border-radius: 16px; background: var(--board-mark); color: var(--color-neutral-white); font-weight: 700; font-size: calc(17 / 16 * 1rem); line-height: calc(32 / 16 * 1rem); text-align: center; }
+.mk.is-no { border-style: dashed; border-color: var(--board-mark-no); }
+.mk.is-no span { background: var(--board-mark-no); }
+.marks { display: grid; gap: calc(12 / 16 * 1rem); margin: 0; padding: calc(20 / 16 * 1rem) 0 0; list-style: none; border-top: 1px solid var(--color-neutral-solid-gray-420); }
+.marks li { display: grid; grid-template-columns: calc(40 / 16 * 1rem) 1fr; gap: calc(8 / 16 * 1rem); align-items: start; }
+.nb { display: inline-block; min-width: calc(28 / 16 * 1rem); height: calc(28 / 16 * 1rem); border-radius: 14px; background: var(--board-mark); color: var(--color-neutral-white);
+  font-weight: 700; line-height: calc(28 / 16 * 1rem); text-align: center; }
+.nb.is-no { background: var(--board-mark-no); }
+
+/* ---------- ER 図（IE 記法）：エンティティは HTML の箱、リレーションシップの線と端の記号も HTML の要素で描く ---------- */
+.erd-legend { padding: calc(12 / 16 * 1rem) calc(16 / 16 * 1rem); border: 1px solid var(--color-neutral-solid-gray-200); border-radius: 8px; background: var(--color-neutral-solid-gray-50); }
+.erd-legend > * + * { margin-top: calc(8 / 16 * 1rem); }
+.erd-legend p { margin: 0; }
+.erd-legend ul { margin: 0; padding: 0; list-style: none; display: grid; gap: calc(6 / 16 * 1rem); }
+.erd-legend li { display: flex; align-items: center; gap: calc(12 / 16 * 1rem); }
+.erd-sample { position: relative; display: inline-block; flex: none; width: 82px; height: 26px; }
+.erd-sample__ent { position: absolute; left: 0; top: 0; width: 8px; height: 26px; background: var(--color-neutral-solid-gray-100); border-right: 2px solid var(--color-neutral-solid-gray-800); }
+.erd { position: relative; margin-top: calc(24 / 16 * 1rem) !important; }
+.erd-box { position: absolute; z-index: 2; box-sizing: border-box; width: max-content; min-width: 220px; max-width: 440px; background: var(--color-neutral-white); border: 2px solid var(--color-neutral-solid-gray-800); }
+.erd-box__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: calc(4 / 16 * 1rem) calc(8 / 16 * 1rem); padding: calc(6 / 16 * 1rem) calc(10 / 16 * 1rem);
+  background: var(--color-neutral-solid-gray-100); border-bottom: 2px solid var(--color-neutral-solid-gray-800); }
+.erd-box__name { font-weight: 700; word-break: break-all; }
+.erd-box__note { color: var(--color-neutral-solid-gray-800); }
+.erd-box.is-new .erd-box__head { background: var(--color-primitive-green-50); }
+.erd-box.is-new .erd-box__note { color: var(--color-primitive-green-900); font-weight: 700; }
+.erd-box.is-write { border-color: var(--color-primitive-orange-800); }
+.erd-box.is-write .erd-box__head { background: var(--color-primitive-orange-50); border-bottom-color: var(--color-primitive-orange-800); }
+.erd-box.is-muted { border-color: var(--color-neutral-solid-gray-536); }
+.erd-box.is-muted .erd-box__head { background: var(--color-neutral-solid-gray-50); color: var(--color-neutral-solid-gray-600); border-bottom-color: var(--color-neutral-solid-gray-536); }
+.erd-box.is-muted .erd-box__note { color: var(--color-neutral-solid-gray-600); }
+.erd-box.is-muted .erd-pk { border-bottom-color: var(--color-neutral-solid-gray-536); }
+.erd-pk, .erd-attrs { margin: 0; padding: calc(4 / 16 * 1rem) calc(10 / 16 * 1rem); list-style: none; }
+.erd-pk { border-bottom: 2px solid var(--color-neutral-solid-gray-800); }
+.erd-attrs:empty { display: none; }
+.erd-pk li, .erd-attrs li { display: flex; flex-wrap: wrap; align-items: baseline; gap: calc(2 / 16 * 1rem) calc(6 / 16 * 1rem); padding: calc(3 / 16 * 1rem) 0; }
+.erd code { background: none; padding: 0; border: 0; word-break: break-all; }
+.erd-key { color: var(--color-neutral-solid-gray-600); }
+.erd-type { margin-left: auto; padding-left: calc(12 / 16 * 1rem); color: var(--color-neutral-solid-gray-600); white-space: nowrap; }
+.erd-note { flex-basis: 100%; color: var(--color-neutral-solid-gray-600); }
+.erd-ln { position: absolute; z-index: 1; box-sizing: border-box; border: 0 solid var(--color-neutral-solid-gray-800); }
+.erd-bar { position: absolute; z-index: 1; width: 2px; height: 16px; background: var(--color-neutral-solid-gray-800); }
+.erd-prong { position: absolute; z-index: 1; height: 2px; background: var(--color-neutral-solid-gray-800); transform-origin: 0 50%; }
+.erd-ring { position: absolute; z-index: 3; box-sizing: border-box; width: 12px; height: 12px; border: 2px solid var(--color-neutral-solid-gray-800); border-radius: 50%; background: var(--color-neutral-white); }
+.erd .is-hl.erd-ln { border-color: var(--color-key-900); z-index: 4; }
+.erd .is-hl.erd-bar, .erd .is-hl.erd-prong { background: var(--color-key-900); z-index: 4; }
+.erd .is-hl.erd-ring { border-color: var(--color-key-900); z-index: 5; }
+.er-tag { display: inline-block; padding: 0 calc(6 / 16 * 1rem); border-radius: 4px; font-size: calc(16 / 16 * 1rem); font-weight: 700; line-height: 1.5;
+  background: var(--color-neutral-solid-gray-100); color: var(--color-neutral-solid-gray-800); }
+.er-tag[data-c="blue"] { background: var(--color-primitive-blue-50); color: var(--color-primitive-blue-900); }
+.er-tag[data-c="green"] { background: var(--color-primitive-green-50); color: var(--color-primitive-green-900); }
+.er-tag[data-c="red"] { background: var(--color-primitive-red-50); color: var(--color-primitive-red-900); }
+.er-tag[data-c="orange"] { background: var(--color-primitive-orange-50); color: var(--color-primitive-orange-900); }
+.er-tag[data-c="purple"] { background: var(--color-primitive-purple-50); color: var(--color-primitive-purple-900); }
+.er-tag[data-c="cyan"] { background: var(--color-primitive-cyan-50); color: var(--color-primitive-cyan-900); }
+.er-notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(16 / 16 * 1rem) calc(48 / 16 * 1rem); }
+.er-notes > div > * { margin-top: 0; margin-bottom: 0; }
+.er-notes > div > * + * { margin-top: calc(8 / 16 * 1rem); }
+
+/* ---------- 詳細カード（押したカードの右に新しく出す） ---------- */
+.detail { position: absolute; z-index: 6; box-sizing: border-box; background: var(--color-neutral-white); border: 1px solid var(--color-neutral-solid-gray-420); border-left: 8px solid var(--edge);
+  border-radius: 12px; padding: calc(24 / 16 * 1rem) calc(28 / 16 * 1rem) calc(32 / 16 * 1rem); box-shadow: var(--elevation-6); cursor: auto; -webkit-user-select: text; user-select: text; }
+.detail > * { margin-top: 0; margin-bottom: 0; }
+.detail > * + * { margin-top: calc(16 / 16 * 1rem); }
+.detail__head { display: flex; align-items: flex-start; gap: calc(16 / 16 * 1rem); }
+.detail__head > div { flex: 1; min-width: 0; }
+.detail__head > div > * + * { margin-top: calc(8 / 16 * 1rem); }
+.detail .dads-heading__heading { margin: 0; }
+.detail .dads-table__table td:first-child, .detail .dads-table__table th:first-child { white-space: nowrap; }

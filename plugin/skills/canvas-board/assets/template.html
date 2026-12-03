@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ボードの題名}}</title>
+<meta name="description" content="{{何をまとめたボードか、1〜2 文}}">
+<!-- DADS:FONTS:BEGIN -->
+<!-- DADS:FONTS:END -->
+<!-- DADS:STYLES:BEGIN -->
+<!-- scripts/build.py がここに DADS の CSS（dads-html の global + 使った部品 + document.css）を埋め込む -->
+<!-- DADS:STYLES:END -->
+<!-- BOARD:STYLES:BEGIN -->
+<!-- scripts/build.py がここに assets/board.css を埋め込む -->
+<!-- BOARD:STYLES:END -->
+<style>
+/* このボードだけの追加。色は var(--color-…)、サイズは calc(px / 16 * 1rem)、ウェイトは 400 / 700 だけ */
+</style>
+</head>
+<body>
+
+<header class="bar" id="bar">
+  <h1 class="dads-u-std-20B-150">{{ボードの題名}}</h1>
+  <p class="bar__meta dads-u-dns-14N-130">{{時点 ・ 見たコミット ・ キャプチャを撮った環境}}</p>
+  <div class="bar__tools">
+    <button class="dads-button" data-type="outline" data-size="xs" type="button" id="zoom-out" aria-label="縮小">−</button>
+    <span class="bar__zoom dads-u-oln-16N-100" id="zoom-label">100%</span>
+    <button class="dads-button" data-type="outline" data-size="xs" type="button" id="zoom-in" aria-label="拡大">＋</button>
+    <button class="dads-button" data-type="outline" data-size="xs" type="button" id="fit">全体を表示</button>
+    <span class="bar__sep" id="board-sections-sep" aria-hidden="true" hidden></span>
+    <span class="bar__sections" id="board-sections"></span>
+    <span class="bar__sep" aria-hidden="true"></span>
+    <button class="dads-button" data-type="text" data-size="xs" type="button" id="close-all">詳細を全部閉じる</button>
+  </div>
+  <ul class="legend dads-u-dns-14N-130" id="board-legend" aria-label="色の意味"></ul>
+</header>
+<nav class="side" id="board-side" aria-label="ボードの切り替え" hidden></nav>
+<div class="vp" id="vp"><div class="world" id="world"><svg class="wires" id="wires" aria-hidden="true"></svg></div></div>
+
+<!-- BOARD:IMAGES -->
+<!-- BOARD:ENGINE:BEGIN -->
+<!-- scripts/build.py がここに assets/board.js（部品と描画エンジン）を埋め込む -->
+<!-- BOARD:ENGINE:END -->
+<script>
+// ===== 内容 =====
+// 書き方は references/data-format.md。部品（UL・T・CHIP・H・SHOT・MARKS・E など）はエンジンが用意している。同じ名前を宣言し直さない。
+// 調べたもの：{{リポジトリとコミット、見たファイル}}
+
+const CARDS = [
+  // ---- 画面（キャプチャの赤い枠から、関わるカードへ線を引く） ----
+  { id: 'S1', group: '{{グループ}}', tag: 'S1 画面', title: '{{画面の名前}}', path: '{{画面のファイル}}',
+    sum: `${SHOT('{{s1-xxx.png}}', '{{キャプチャの説明}}', [
+      { n: '1', x: 10, y: 20, w: 30, h: 8, to: ['A1'] },
+    ])}
+    ${MARKS([['1', '{{この枠で何を直すか・何を確かめたか}}']])}`,
+    detail: `{{押したときに出す詳細（表・コードなど）}}` },
+  // ---- API など（線の行き先） ----
+  { id: 'A1', group: '{{グループ}}', tag: 'A1 API', badge: CHIP('変更', 'orange'), title: '{{API の名前}}', path: '{{メソッド・パス}}',
+    sum: UL(['{{開かなくても読める概要}}']),
+    detail: T(['項目', '今', '変更後'], [['{{…}}', '{{…}}', '{{…}}']]) },
+];
+
+renderBoard({
+  groups: {
+    '{{グループ}}': { label: '{{凡例の名前}}', color: 'var(--color-primitive-green-800)' },
+  },
+  cards: CARDS,
+  views: [
+    { id: 'all', label: '全体', sub: '{{サイドバーに出す説明}}', rows: [
+      [{ kind: 'tldr', title: '{{一文の結論}}', cols: [['{{要点}}'], ['{{要点}}'], ['{{要点}}']] }],
+      [{ kind: 'columns', id: 'main',
+         cols: [
+           { id: 'screen', title: '画面', sub: '{{列の説明}}', w: 960 },
+           { id: 'api', title: 'API', sub: '{{列の説明}}', w: 600 },
+         ],
+         cards: { screen: ['S1'], api: ['A1'] } }],
+    ] },
+  ],
+});
+</script>
+</body>
+</html>
