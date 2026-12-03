@@ -1,5 +1,6 @@
 .PHONY: install-claudecode uninstall-claudecode \
-	install-codex uninstall-codex install-codex-skills uninstall-codex-skills
+	install-codex uninstall-codex install-codex-skills uninstall-codex-skills \
+	install-antigravity uninstall-antigravity
 
 # Override the dir with `make install-claudecode CLAUDE_SKILLS_DIR=/path`.
 CLAUDE_SKILLS_DIR ?= $(HOME)/.claude/skills
@@ -9,6 +10,10 @@ PLUGIN_SRC := $(CURDIR)/plugin
 AGENTS_HOME ?= $(HOME)/.agents
 CODEX_SKILLS_DIR := $(AGENTS_HOME)/skills
 CODEX_SKILLS_SRC := $(CURDIR)/plugin/skills
+
+# Override the dir with `make install-antigravity ANTIGRAVITY_PLUGINS_DIR=/path`.
+ANTIGRAVITY_PLUGINS_DIR ?= $(HOME)/.gemini/config/plugins
+T3_ANTIGRAVITY_PROVIDERS_DIR ?= $(HOME)/.t3/userdata/providers/antigravity
 
 # Symlink plugin/ into ~/.claude/skills/ybaba so Claude Code auto-loads it
 # as a skills-dir plugin. Restart claude, then verify with `claude plugin list`.
@@ -66,6 +71,45 @@ uninstall-codex-skills:
 		target=$(CODEX_SKILLS_DIR)/$$name; \
 		if [ -L $$target ]; then \
 			rm -f $$target; \
+			echo "Removed $$target"; \
+		fi; \
+	done
+
+# Symlink plugin/ into ~/.gemini/config/plugins/ybaba (and T3 Code's Antigravity
+# provider config dirs if present) so Antigravity loads it as a native plugin
+# (via plugin/.antigravity-plugin/plugin.json).
+# Verify with `agy plugin list` / `agy plugin validate ./plugin`.
+install-antigravity:
+	@dirs="$(ANTIGRAVITY_PLUGINS_DIR)"; \
+	if [ -d "$(T3_ANTIGRAVITY_PROVIDERS_DIR)" ]; then \
+		for cfg in "$(T3_ANTIGRAVITY_PROVIDERS_DIR)"/*/config; do \
+			[ -d "$$cfg" ] && dirs="$$dirs $$cfg/plugins"; \
+		done; \
+	fi; \
+	for dir in $$dirs; do \
+		mkdir -p "$$dir"; \
+		target="$$dir/$(PLUGIN_NAME)"; \
+		if [ -L "$$target" ]; then \
+			rm -f "$$target"; \
+		elif [ -e "$$target" ]; then \
+			echo "skip: $$target already exists (not a symlink)"; \
+			continue; \
+		fi; \
+		ln -s "$(PLUGIN_SRC)" "$$target"; \
+		echo "Linked $$target -> $(PLUGIN_SRC)"; \
+	done
+
+uninstall-antigravity:
+	@dirs="$(ANTIGRAVITY_PLUGINS_DIR)"; \
+	if [ -d "$(T3_ANTIGRAVITY_PROVIDERS_DIR)" ]; then \
+		for cfg in "$(T3_ANTIGRAVITY_PROVIDERS_DIR)"/*/config; do \
+			[ -d "$$cfg" ] && dirs="$$dirs $$cfg/plugins"; \
+		done; \
+	fi; \
+	for dir in $$dirs; do \
+		target="$$dir/$(PLUGIN_NAME)"; \
+		if [ -L "$$target" ]; then \
+			rm -f "$$target"; \
 			echo "Removed $$target"; \
 		fi; \
 	done
